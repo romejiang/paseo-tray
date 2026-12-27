@@ -291,6 +291,30 @@ async function run() {
     JSON.stringify(order(runningEvent).running),
   );
 
+  await post("/upsert", { agent: running("mock-projectless", 2, { projectless: true }) });
+  const projectlessEvent = await waitFor(
+    (event) =>
+      event.event === "update" &&
+      counts(event).running === 2 &&
+      order(event).running.includes("mock-projectless"),
+    5_000,
+    "projectless running update",
+  );
+  assert(
+    "2b. projectless workspace agent is visible and counted",
+    order(projectlessEvent).running.includes("mock-projectless"),
+    JSON.stringify(order(projectlessEvent).running),
+  );
+  await post("/remove", { agentId: "mock-projectless" });
+  await waitFor(
+    (event) =>
+      event.event === "update" &&
+      counts(event).running === 1 &&
+      !order(event).running.includes("mock-projectless"),
+    5_000,
+    "projectless removed",
+  );
+
   const finishTimestamp = new Date(Date.now() - 2 * 60_000).toISOString();
   await post("/attention", {
     agentId: "mock-running",

@@ -41,12 +41,19 @@ const agentSubscribers = new Map();
 const eventSubscribers = new Map();
 const fetchCounts = new WeakMap();
 // Mirrors the real daemon: clients outside the Paseo app version series only
-// see legacy providers unless hello declares `all_providers: true`.
+// see legacy providers unless hello declares `all_providers: true`, and
+// projectless workspace agents are filtered out unless hello declares
+// `projectless_workspaces: true`.
 const legacyProviders = new Set(["claude", "codex", "opencode"]);
 const acceptsAllProviders = new WeakMap();
+const acceptsProjectlessWorkspaces = new WeakMap();
+const projectlessAgents = new Set();
 
 function isAgentVisible(ws, agent) {
-  return legacyProviders.has(agent.provider) || acceptsAllProviders.get(ws) === true;
+  const providerOk = legacyProviders.has(agent.provider) || acceptsAllProviders.get(ws) === true;
+  const workspaceOk =
+    !projectlessAgents.has(agent.id) || acceptsProjectlessWorkspaces.get(ws) === true;
+  return providerOk && workspaceOk;
 }
 
 function makeAgent(input) {
@@ -79,6 +86,7 @@ function makeAgent(input) {
 }
 
 function projectFor(agent) {
+  if (projectlessAgents.has(agent.id)) return undefined;
   return {
     projectKey: "prj_mock",
     projectName: "Paseo Tray Mock",
@@ -177,8 +185,10 @@ const server = http.createServer(async (request, response) => {
     if (request.method === "POST" && url.pathname === "/state") {
       const input = await body();
       const next = new Map();
+      projectlessAgents.clear();
       for (const item of input.agents ?? []) {
         const agent = makeAgent(item);
+        if (item.projectless) projectlessAgents.add(agent.id);
         next.set(agent.id, agent);
       }
       for (const id of agents.keys()) {
@@ -193,7 +203,10 @@ const server = http.createServer(async (request, response) => {
     }
     if (request.method === "POST" && url.pathname === "/upsert") {
       const input = await body();
-      const agent = makeAgent(input.agent ?? input);
+      const raw = input.agent ?? input;
+      const agent = makeAgent(raw);
+      if (raw.projectless) projectlessAgents.add(agent.id);
+      else projectlessAgents.delete(agent.id);
       agents.set(agent.id, agent);
       broadcastAgent(agent);
       return json(200, { ok: true, agent });
@@ -202,6 +215,7 @@ const server = http.createServer(async (request, response) => {
       const input = await body();
       if (!input.agentId) return json(400, { error: "agentId required" });
       agents.delete(input.agentId);
+      projectlessAgents.delete(input.agentId);
       broadcastRemove(input.agentId);
       return json(200, { ok: true });
     }
@@ -269,6 +283,7 @@ wss.on("connection", (ws) => {
     }
     if (frame.type === "hello") {
       acceptsAllProviders.set(ws, frame.capabilities?.all_providers === true);
+      acceptsProjectlessWorkspaces.set(ws, frame.capabilities?.projectless_workspaces === true);
       if (authMode === "reject") {
         send(ws, { type: "hello.rejected", reason: "password_required", accepts: ["password"] });
         return;

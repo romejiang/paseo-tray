@@ -103,7 +103,8 @@ hello：
     "owned_subscriptions": true,
     "explicit_event_subscriptions": true,
     "hello_rejection": true,
-    "all_providers": true
+    "all_providers": true,
+    "projectless_workspaces": true
   }
 }
 ```
@@ -112,6 +113,9 @@ hello：
 `all_providers` 必须声明：daemon 对不在 Paseo app 版本序列里的客户端只暴露
 claude/codex/opencode 三种 legacy provider（`appVersion < 0.1.45` 时），其余
 provider（kimi、pi 等）的 agent 会从快照和增量更新里整体消失，托盘计数随之偏少。
+`projectless_workspaces` 同样必须声明：Paseo 0.22+ 的 daemon 默认会对未声明该能力的
+客户端过滤掉无项目工作区（projectless workspace）里的所有 agent，导致这些会话不会出现在
+托盘计数和菜单中。
 
 ### 3.4 agent 目录订阅
 

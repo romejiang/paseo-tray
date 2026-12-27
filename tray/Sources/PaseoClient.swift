@@ -348,6 +348,8 @@ final class PaseoClient {
                 // daemon only shows claude/codex/opencode agents unless we
                 // explicitly accept arbitrary provider IDs.
                 "all_providers": true,
+                // Include agents in projectless workspaces (Paseo 0.22+).
+                "projectless_workspaces": true,
             ],
         ]
         if let token, !token.isEmpty {
